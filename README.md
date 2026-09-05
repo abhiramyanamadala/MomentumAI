@@ -47,11 +47,14 @@ D:\MomentumAI
 2. Create and activate a Python virtual environment:
    ```bash
    python -m venv venv
-   # Windows:
-   .\venv\Scripts\activate
+   # Windows PowerShell (run this while inside backend):
+   .\venv\Scripts\Activate.ps1
+   # Windows Command Prompt:
+   # .\venv\Scripts\activate.bat
    # macOS/Linux:
-   source venv/bin/activate
+   # source venv/bin/activate
    ```
+   If PowerShell says scripts are disabled, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` and then activate again. You can also skip activation and use `venv\Scripts\python.exe` for the commands below.
 3. Install dependencies:
    ```bash
    pip install -r requirements.txt
@@ -64,6 +67,8 @@ D:\MomentumAI
    ```bash
    uvicorn app.main:app --reload
    ```
+
+   If PostgreSQL is not running, the backend automatically uses a local SQLite database for development.
 
 #### 2. Setup Frontend
 1. Navigate to the frontend folder:
