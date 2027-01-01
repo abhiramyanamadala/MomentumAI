@@ -491,7 +491,7 @@ export const WorkoutsPage: React.FC = () => {
 
       {/* Main Days Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-7 gap-6">
-        {plan.days.map((day: any) => {
+        {plan?.days?.map((day: any) => {
           const isToday = day.weekday === todayName;
           const hasExercises = day.exercises && day.exercises.length > 0;
           const completedCount = day.exercises.filter((e: any) => e.is_completed).length;

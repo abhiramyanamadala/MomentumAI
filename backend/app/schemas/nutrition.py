@@ -1,14 +1,15 @@
 from pydantic import BaseModel, Field
 from datetime import datetime, date
-from typing import Optional, List
+from typing import Optional, List, Literal
 
 class FoodLogParseRequest(BaseModel):
     log_text: str
 
 class FoodLogParseResponse(BaseModel):
     log_text: str
-    estimated_protein: float
-    estimated_calories: float
+    estimated_protein: Optional[float]
+    estimated_calories: Optional[float]
+    source: Literal["ai", "offline", "unavailable"]
 
 class NutritionLogCreate(BaseModel):
     log_text: str

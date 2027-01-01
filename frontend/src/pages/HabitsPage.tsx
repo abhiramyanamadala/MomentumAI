@@ -1,17 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { habitsApi, goalsApi } from '../services/api';
-import { 
-  Plus, 
-  Trash2, 
-  Check, 
+import {
+  Plus,
+  Trash2,
+  Check,
   Sparkles,
   Award,
   Archive,
   ArrowRight,
   RefreshCw,
-  Zap
+  Zap,
+  Flame
 } from 'lucide-react';
-
 export const HabitsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'lifetime' | 'goals'>('lifetime');
   
@@ -139,8 +139,37 @@ export const HabitsPage: React.FC = () => {
     return freqArray.map(d => map[d]).join(', ');
   };
 
+  const getLastSevenDays = () => {
+    const days = [];
+    const today = new Date();
+
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+
+      days.push({
+        date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+        label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        day: d.getDate(),
+        weekday: (d.getDay() + 6) % 7
+      });
+    }
+
+    return days;
+  };
+
   const activeGoals = goals.filter(g => !g.is_completed);
   const completedGoals = goals.filter(g => g.is_completed);
+
+  const totalCurrentStreak = habits.reduce(
+    (max, habit) => Math.max(max, habit.current_streak || 0),
+    0
+  );
+
+  const totalBestStreak = habits.reduce(
+    (max, habit) => Math.max(max, habit.best_streak || 0),
+    0
+  );
 
   return (
     <div className="space-y-8">
@@ -165,6 +194,49 @@ export const HabitsPage: React.FC = () => {
           Quantity Goals (Category 2)
         </button>
       </div>
+
+      {/* Streak Summary */}
+      {habits.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="glass-panel p-6 rounded-2xl border border-darkBorder">
+            <div className="flex items-center gap-3">
+              <div className="p-3 rounded-xl bg-orange-500/10">
+                <Flame size={24} className="text-orange-400" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Current Best Streak
+                </p>
+                <p className="text-3xl font-extrabold text-white mt-1">
+                  {totalCurrentStreak}
+                  <span className="text-sm font-medium text-slate-400 ml-2">
+                    days
+                  </span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="glass-panel p-6 rounded-2xl border border-darkBorder">
+            <div className="flex items-center gap-3">
+              <div className="p-3 rounded-xl bg-yellow-500/10">
+                <Award size={24} className="text-yellow-400" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  All-Time Best
+                </p>
+                <p className="text-3xl font-extrabold text-white mt-1">
+                  {totalBestStreak}
+                  <span className="text-sm font-medium text-slate-400 ml-2">
+                    days
+                  </span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Tab Panels */}
       {activeTab === 'lifetime' ? (
@@ -243,19 +315,103 @@ export const HabitsPage: React.FC = () => {
               </div>
             ) : (
               habits.map((habit) => (
-                <div key={habit.id} className="glass-panel p-5 rounded-2xl border border-darkBorder flex items-center justify-between">
-                  <div>
-                    <h3 className="font-bold text-lg text-white">{habit.name}</h3>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Frequency: {getWeekdayNames(habit.frequencies)}
-                    </p>
+                <div
+                  key={habit.id}
+                  className="glass-panel p-5 rounded-2xl border border-darkBorder"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-bold text-lg text-white">{habit.name}</h3>
+
+                      <p className="text-xs text-slate-400 mt-1">
+                        Frequency: {getWeekdayNames(habit.frequencies)}
+                      </p>
+                    </div>
+
+                    <button
+                      onClick={() => handleDeleteHabit(habit.id)}
+                      className="p-2 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-rose-500 hover:bg-opacity-10 transition-colors"
+                    >
+                      <Trash2 size={16} />
+                    </button>
                   </div>
-                  <button
-                    onClick={() => handleDeleteHabit(habit.id)}
-                    className="p-2 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-rose-500 hover:bg-opacity-10 transition-colors"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+
+                  <div className="mt-4">
+                    <p className="text-xs text-slate-500 mb-2">Last 7 days</p>
+
+                    <div className="flex gap-2">
+                      {getLastSevenDays().map((day) => {
+                        const isScheduled = habit.frequencies.includes(day.weekday);
+                        const isCompleted = (habit.completion_dates || []).includes(day.date);
+
+                        return (
+                          <div key={day.date} className="flex flex-col items-center gap-1">
+                            <span className="text-[10px] text-slate-500">
+                              {day.label.charAt(0)}
+                            </span>
+
+                            <div
+                              className={`w-7 h-7 rounded-full flex items-center justify-center text-xs border ${
+                                isCompleted
+                                  ? 'bg-emerald-500 text-white border-emerald-500'
+                                  : isScheduled
+                                  ? 'bg-darkBorder text-slate-400 border-darkBorder'
+                                  : 'bg-transparent text-slate-600 border-darkBorder'
+                              }`}
+                            >
+                              {isCompleted ? '✓' : day.day}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 mt-5">
+                    <div className="bg-slate-900 rounded-xl p-4 border border-darkBorder">
+                      <div className="flex items-center gap-2">
+                        <Flame size={18} className="text-orange-400" />
+                        <span className="text-xs font-semibold text-slate-400">
+                          Current Streak
+                        </span>
+                      </div>
+
+                      <p className="text-2xl font-extrabold text-white mt-2">
+                        {habit.current_streak || 0}
+                        <span className="text-sm font-medium text-slate-400 ml-1">
+                          days
+                        </span>
+                      </p>
+
+                      <p className="text-xs text-slate-500 mt-2">
+                        {(habit.current_streak || 0) >= 100
+                          ? "👑 100-day legend!"
+                          : (habit.current_streak || 0) >= 30
+                          ? "🏆 30-day streak!"
+                          : (habit.current_streak || 0) >= 7
+                          ? "🔥 One week streak!"
+                          : (habit.current_streak || 0) >= 1
+                          ? "Keep the momentum going!"
+                          : "Start your streak today!"}
+                      </p>
+                    </div>
+
+                    <div className="bg-slate-900 rounded-xl p-4 border border-darkBorder">
+                      <div className="flex items-center gap-2">
+                        <Award size={18} className="text-accentWarning" />
+                        <span className="text-xs font-semibold text-slate-400">
+                          Best Streak
+                        </span>
+                      </div>
+
+                      <p className="text-2xl font-extrabold text-white mt-2">
+                        {habit.best_streak || 0}
+                        <span className="text-sm font-medium text-slate-400 ml-1">
+                          days
+                        </span>
+                      </p>
+                    </div>
+                  </div>
                 </div>
               ))
             )}

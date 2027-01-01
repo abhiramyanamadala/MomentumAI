@@ -63,6 +63,7 @@ D:\MomentumAI
    ```bash
    copy ..\.env.example .env
    ```
+   Generate a signing key with `python -c "import secrets; print(secrets.token_urlsafe(48))"` and set `JWT_SECRET` in the backend's local `.env`. Keep this file private.
 5. Run the FastAPI development server:
    ```bash
    uvicorn app.main:app --reload
@@ -86,7 +87,7 @@ D:\MomentumAI
 4. Open your browser and navigate to `http://localhost:5173`.
 
 ### Setup & Run (Docker)
-1. Run docker-compose at the project root directory:
+1. Set a private `JWT_SECRET` in the project root's `.env` (generate it as described above), then run:
    ```bash
    docker-compose up --build
    ```

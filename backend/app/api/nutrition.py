@@ -50,11 +50,12 @@ def compute_protein_target(request: TargetCalculateRequest, current_user: User =
 
 @router.post("/parse", response_model=FoodLogParseResponse)
 def parse_diet_log(request: FoodLogParseRequest, current_user: User = Depends(get_current_user)):
-    protein, calories = parse_food_log(request.log_text)
+    protein, calories, source = parse_food_log(request.log_text)
     return FoodLogParseResponse(
         log_text=request.log_text,
         estimated_protein=protein,
-        estimated_calories=calories
+        estimated_calories=calories,
+        source=source,
     )
 
 @router.post("/log", response_model=NutritionLogResponse, status_code=status.HTTP_201_CREATED)

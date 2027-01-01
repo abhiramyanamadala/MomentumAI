@@ -1,20 +1,75 @@
 import json
+import math
 import re
 from openai import OpenAI
 from app.config import settings
 
-# Initialize OpenAI client if API key is present
-client = None
-if settings.OPENAI_API_KEY:
-    try:
-        client = OpenAI(api_key=settings.OPENAI_API_KEY)
-    except Exception:
-        client = None
 
-def parse_food_log(log_text: str) -> tuple[float, float]:
+def get_llm_api_key() -> str:
+    for value in (settings.LLM_API_KEY, settings.OPENAI_API_KEY):
+        if value and value.strip():
+            return value.strip()
+    return ""
+
+
+def get_llm_base_url() -> str | None:
+    for value in (settings.LLM_BASE_URL, settings.OPENAI_BASE_URL):
+        if value and value.strip():
+            return value.strip()
+    return None
+
+
+def get_llm_model() -> str:
+    if settings.LLM_MODEL and settings.LLM_MODEL.strip():
+        return settings.LLM_MODEL.strip()
+    return "gpt-3.5-turbo"
+
+
+def get_llm_client():
+    api_key = get_llm_api_key()
+    if not api_key:
+        return None
+
+    try:
+        client_kwargs = {"api_key": api_key}
+        base_url = get_llm_base_url()
+        if base_url:
+            client_kwargs["base_url"] = base_url
+        return OpenAI(**client_kwargs)
+    except Exception as exc:
+        print(f"LLM client initialization failed: {exc}")
+        return None
+
+
+def call_llm(prompt: str, system_prompt: str, temperature: float = 0.0, response_format=None):
+    client = get_llm_client()
+    if not client:
+        return None
+
+    try:
+        payload = {
+            "model": get_llm_model(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": temperature,
+        }
+        if response_format is not None:
+            payload["response_format"] = response_format
+
+        return client.chat.completions.create(**payload)
+    except Exception as exc:
+        print(f"LLM request failed: {exc}")
+        return None
+
+
+client = get_llm_client()
+
+def parse_food_log(log_text: str) -> tuple[float | None, float | None, str]:
     """
     Parses a natural language food log (e.g., '2 eggs, 500g fish, 300g rice')
-    and returns (estimated_protein_g, estimated_calories_kcal).
+    and returns protein, calories, and the estimate source.
     """
     if client:
         try:
@@ -28,20 +83,21 @@ def parse_food_log(log_text: str) -> tuple[float, float]:
                 "estimated_calories": 650.0
             }}
             """
-            response = client.chat.completions.create(
-                model="gpt-3.5-turbo",
-                messages=[
-                    {"role": "system", "content": "You are a helpful nutrition assistant that outputs JSON only."},
-                    {"role": "user", "content": prompt}
-                ],
+            response = call_llm(
+                prompt=prompt,
+                system_prompt="You are a helpful nutrition assistant that outputs JSON only.",
                 response_format={"type": "json_object"},
-                temperature=0.0
+                temperature=0.0,
             )
-            data = json.loads(response.choices[0].message.content)
-            return float(data.get("estimated_protein", 0)), float(data.get("estimated_calories", 0))
-        except Exception:
+            if response:
+                data = json.loads(response.choices[0].message.content)
+                protein = float(data["estimated_protein"])
+                calories = float(data["estimated_calories"])
+                if all(math.isfinite(value) and value >= 0 for value in (protein, calories)):
+                    return protein, calories, "ai"
+        except Exception as e:
             # Fall back to mock if API error
-            pass
+            print(f"LLM nutrition parsing failed: {e}")
             
     # Mock fallback parser logic
     # Parse numbers and keywords
@@ -131,10 +187,9 @@ def parse_food_log(log_text: str) -> tuple[float, float]:
 
     # Default fallback if nothing was matched
     if protein == 0.0:
-        protein = 20.0
-        calories = 350.0
+        return None, None, "unavailable"
 
-    return round(protein, 1), round(calories, 1)
+    return round(protein, 1), round(calories, 1), "offline"
 
 def calculate_protein_target(weight: float, fitness_goal: str, activity_level: str) -> tuple[float, float]:
     """
@@ -154,17 +209,15 @@ def calculate_protein_target(weight: float, fitness_goal: str, activity_level: s
                 "target_calories": 2200.0
             }}
             """
-            response = client.chat.completions.create(
-                model="gpt-3.5-turbo",
-                messages=[
-                    {"role": "system", "content": "You are an AI nutritionist that outputs JSON only."},
-                    {"role": "user", "content": prompt}
-                ],
+            response = call_llm(
+                prompt=prompt,
+                system_prompt="You are an AI nutritionist that outputs JSON only.",
                 response_format={"type": "json_object"},
-                temperature=0.0
+                temperature=0.0,
             )
-            data = json.loads(response.choices[0].message.content)
-            return float(data.get("target_protein_g", 150.0)), float(data.get("target_calories", 2000.0))
+            if response:
+                data = json.loads(response.choices[0].message.content)
+                return float(data.get("target_protein_g", 150.0)), float(data.get("target_calories", 2000.0))
         except Exception:
             pass
 
@@ -249,14 +302,11 @@ def generate_workout_plan(profile: dict, previous_completion_rate: float = 1.0) 
             
             Use 'target_duration' (in seconds) for static hold exercises (e.g. Plank) and target_reps = 1, otherwise set target_duration = 0.
             """
-            response = client.chat.completions.create(
-                model="gpt-3.5-turbo",
-                messages=[
-                    {"role": "system", "content": "You are a professional workout generator that outputs JSON only."},
-                    {"role": "user", "content": prompt}
-                ],
+            response = call_llm(
+                prompt=prompt,
+                system_prompt="You are a professional workout generator that outputs JSON only.",
                 response_format={"type": "json_object"},
-                temperature=0.2
+                temperature=0.2,
             )
             # Sometimes OpenAI wraps inside a key, so unpack it safely
             res_content = response.choices[0].message.content

@@ -86,8 +86,8 @@ export const NutritionPage: React.FC = () => {
       setParsedResult(null);
       const res = await nutritionApi.parseLog({ log_text: foodInput });
       setParsedResult(res);
-      setEditedProtein(res.estimated_protein.toString());
-      setEditedCalories(res.estimated_calories.toString());
+      setEditedProtein(res.estimated_protein?.toString() ?? '');
+      setEditedCalories(res.estimated_calories?.toString() ?? '');
     } catch (err) {
       console.error(err);
     } finally {
@@ -95,8 +95,12 @@ export const NutritionPage: React.FC = () => {
     }
   };
 
+  const validAmounts = [editedProtein, editedCalories].every(
+    value => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
+  );
+
   const handleSaveLog = async () => {
-    if (!parsedResult) return;
+    if (!parsedResult || !validAmounts) return;
     try {
       setLoading(true);
       await nutritionApi.saveLog({
@@ -278,7 +282,7 @@ export const NutritionPage: React.FC = () => {
             {/* Parsing Confirmation View */}
             {parsedResult && (
               <div className="mt-6 p-5 bg-slate-900 border border-indigo-500/20 rounded-xl space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-200">
-                <h4 className="font-extrabold text-white text-base">AI Estimates Confirmation</h4>
+                <h4 className="font-extrabold text-white text-base">{parsedResult.source === 'ai' ? 'Review AI estimate' : parsedResult.source === 'offline' ? 'Review offline estimate' : 'Couldn’t estimate this meal. Enter the amounts manually.'}</h4>
                 <p className="text-xs text-slate-400 italic">"{parsedResult.log_text}"</p>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -305,6 +309,7 @@ export const NutritionPage: React.FC = () => {
                 <div className="flex gap-2">
                   <button
                     onClick={handleSaveLog}
+                    disabled={!validAmounts || loading}
                     className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold flex items-center gap-1.5"
                   >
                     <Check size={14} /> Confirm &amp; Save Log
